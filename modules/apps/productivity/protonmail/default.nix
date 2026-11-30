@@ -159,7 +159,18 @@
         };
         systemd.user.services.mbsync = {
           Unit.After = [ "protonmail-bridge.service" ];
-          Service.ExecStartPre = [ "${ensure-bridge-password}" ];
+          Service.ExecStartPre = [
+            "${wait-for-keyring}"
+            "${ensure-bridge-password}"
+          ];
+        };
+        # secret-tool on a locked keyring opens the unlock prompt
+        systemd.user.services.imapnotify-proton = {
+          Unit.After = [ "protonmail-bridge.service" ];
+          Service = {
+            ExecStartPre = [ "${wait-for-keyring}" ];
+            TimeoutStartSec = "infinity";
+          };
         };
 
         services.imapnotify = {
