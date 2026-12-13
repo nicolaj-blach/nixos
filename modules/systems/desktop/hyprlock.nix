@@ -28,7 +28,19 @@
         ${pkgs.procps}/bin/pidof hyprlock >/dev/null && exit 0
         HYPRLOCK_MONITOR=$(${pkgs.niri}/bin/niri msg -j focused-output 2>/dev/null | ${pkgs.jq}/bin/jq -r '.name // empty')
         export HYPRLOCK_MONITOR
-        exec ${pkgs.hyprlock}/bin/hyprlock "$@"
+        set_locked_hint() {
+          id=$(${pkgs.systemd}/bin/loginctl show-user "$USER" -p Display --value) || return
+          read -r _ path < <(${pkgs.systemd}/bin/busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+            org.freedesktop.login1.Manager GetSession s "$id") || return
+          ${pkgs.systemd}/bin/busctl call org.freedesktop.login1 "''${path//\"/}" \
+            org.freedesktop.login1.Session SetLockedHint b "$1"
+        }
+        # LockedHint lets immurok unlock the session (it sends logind Unlock -> hypridle unlock_cmd)
+        set_locked_hint true >/dev/null 2>&1
+        ${pkgs.hyprlock}/bin/hyprlock "$@"
+        status=$?
+        set_locked_hint false >/dev/null 2>&1
+        exit $status
       '';
 
       hyprlockConf = ''
@@ -233,6 +245,7 @@
           enable = true;
           settings.general = {
             lock_cmd = "${hyprlock-wrapper}/bin/hyprlock-wrapper";
+            unlock_cmd = "${pkgs.procps}/bin/pkill -USR1 hyprlock";
             before_sleep_cmd = "loginctl lock-session";
             after_sleep_cmd = "${pkgs.niri}/bin/niri msg action power-on-monitors";
           };

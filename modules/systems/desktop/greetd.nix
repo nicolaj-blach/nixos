@@ -2,7 +2,7 @@
 
 {
   flake.nixosModules.greetd =
-    { pkgs, lib, ... }:
+    { config, pkgs, lib, ... }:
     let
       tuigreet = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd niri-session";
 
@@ -19,17 +19,32 @@
         };
       };
 
+      # Restart niri after logout so tty1 stays logged in
+      niri-loop = pkgs.writeShellScript "niri-loop" ''
+        while true; do
+          ${config.programs.niri.package}/bin/niri-session >/dev/null 2>&1
+          sleep 1
+        done
+      '';
+
       greetd-tty = pkgs.writeShellScript "greetd-tty" ''
         exec ${pkgs.greetd}/bin/greetd --config ${ttyGreeterConfig} --vt "''${1#tty}"
       '';
     in
     {
-      # tty1: always auto-login into niri, which locks immediately with hyprlock
+      # tty1: auto-login into niri, which locks immediately with hyprlock.
+      # initial_session gives a user-class session, so logind lock/unlock works.
       services.greetd = {
         enable = true;
-        settings.default_session = {
-          command = "niri-session >/dev/null 2>&1";
-          user = metaOwner.username;
+        settings = {
+          initial_session = {
+            command = "${niri-loop}";
+            user = metaOwner.username;
+          };
+          default_session = {
+            command = tuigreet;
+            user = "greeter";
+          };
         };
       };
 
