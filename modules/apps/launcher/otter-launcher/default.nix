@@ -28,6 +28,7 @@
 
       otterConfig = ''
         [general]
+        height = 20
         default_module = "gg"
         empty_module = "app"
         exec_cmd = "sh -c"
@@ -38,25 +39,20 @@
         delay_startup = 30
 
         [interface]
-        header_cmd = "printf '\\n'; chafa -s x10 --center on $HOME/setup/nixos/assets/logo.svg 2>/dev/null"
-        header_cmd_trimmed_lines = 1
-        header = "\n\n  \u001B[90m>\u001B[0m "
-        place_holder = ""
+        header = "\n$(${pkgs.chafa}/bin/chafa --format symbols --polite on --probe off --size x10 --scale max --view-size ''${COLUMNS}x10 --align center --colors full --bg '#282c34' ${../../../../assets/logo.svg})\n\n"
+        prompt_sign = "  > "
+        prompt_sign_color = "#61afef"
+        placeholder = ""
         suggestion_mode = "list"
-        suggestion_lines = 7
-        separator = ""
-        footer = ""
+        suggestion_position = "bottom"
+        separator = false
         list_prefix = "  "
-        selection_prefix = "\u001B[36m> \u001B[0m"
+        selection_prefix = "> "
+        selection_prefix_color = "#61afef"
         prefix_padding = 4
-        default_module_message = "  \u001B[90msearch the web\u001B[0m"
-        empty_module_message = ""
-        prefix_color = "\u001B[36m"
-        description_color = "\u001B[37m"
-        place_holder_color = "\u001B[90m"
-        hint_color = "\u001B[90m"
-        cursor_shape = 5
-        move_interface_down = 0
+        prefix_color = "#61afef"
+        description_color = "#abb2bf"
+        placeholder_color = "#545862"
 
         [[modules]]
         description = "launch apps"

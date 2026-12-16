@@ -5,13 +5,18 @@
       config,
       lib,
       pkgs,
+      unstablePkgs,
       ...
     }:
     let
       cfg = config.custom.emacs;
 
-      # Ghostel source from flake input
+      # Build the native module from the same source Doom uses for the Lisp.
       ghostelSource = inputs.ghostel;
+      ghostelModule =
+        (unstablePkgs.emacsPackages.ghostel.overrideAttrs {
+          src = ghostelSource;
+        }).module;
 
       # Wrapper script to launch ghostel terminal via emacsclient
       emacs-terminal = pkgs.writeShellScriptBin "emacs-terminal" (builtins.readFile ./emacs-terminal.sh);
@@ -198,6 +203,7 @@
 
         # Symlink ghostel source for Doom to find
         xdg.dataFile."ghostel".source = ghostelSource;
+        xdg.dataFile."ghostel-module".source = ghostelModule;
 
         # Add doom binary to PATH
         home.sessionPath = [ "$HOME/.config/emacs/bin" ];

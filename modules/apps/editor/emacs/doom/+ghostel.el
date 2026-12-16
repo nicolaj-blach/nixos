@@ -1,9 +1,14 @@
 ;;; +ghostel.el -*- lexical-binding: t; -*-
 
+;; Bypass Straight's stale bytecode when the Nix source pin changes.
+(add-to-list 'load-path (file-truename "~/.local/share/ghostel/lisp"))
+
 (use-package! ghostel
   :commands (ghostel ghostel-project)
   :init
-  (setq ghostel-shell (or (getenv "SHELL") "/bin/bash"))
+  (setq ghostel-shell (or (getenv "SHELL") "/bin/bash")
+        ghostel-module-directory (expand-file-name "~/.local/share/ghostel-module/")
+        ghostel-module-auto-install nil)
   ;; Name buffers after the terminal title (running command, cwd or pi's state)
   (setq ghostel-buffer-name-function #'identity)
   :config
