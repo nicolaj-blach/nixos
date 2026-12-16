@@ -1,5 +1,7 @@
-# Atuin AI: ? on an empty prompt (atuin only binds it in the emacs keymap)
-(( ${+widgets[self-atuin-ai-question-mark]} )) && bindkey -M viins '?' self-atuin-ai-question-mark
+# Generated at build time; the AI process starts only when ? opens it.
+source @atuin-ai@/share/atuin-ai/init.zsh
+bindkey -M emacs '?' self-atuin-ai-question-mark
+bindkey -M viins '?' self-atuin-ai-question-mark
 
 # Token for the local AI gateway (atuin-ai-server, litellm-proxy)
 if [[ -r /run/secrets/ai-gateway-token ]]; then

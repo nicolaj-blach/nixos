@@ -30,6 +30,7 @@
       localContext = 16384;
 
       inherit (import ./_litellm.nix { inherit pkgs lib; }) python litellm;
+      atuinAi = pkgs.callPackage ./_atuin-ai.nix { };
       localDb = cfg.database.environmentFile == null;
 
       # Generated model configs for atuin-ai-server, opencode and pi, plus cached model lists
@@ -238,23 +239,23 @@
 
               programs.atuin = {
                 daemon.enable = true;
-                settings = {
-                  ai = {
-                    enabled = true;
-                    endpoint = "http://127.0.0.1:${toString ports.atuin}";
-                    endpoint_protocol = "oss";
-                    tips = false;
-                  };
-                  pty_proxy.enabled = true;
-                };
+                settings.pty_proxy.enabled = true;
               };
 
-              programs.zsh.initContent = lib.mkOrder 2000 (builtins.readFile ./ai.zsh);
+              xdg.configFile."atuin/ai.toml".source = (pkgs.formats.toml { }).generate "atuin-ai.toml" {
+                endpoint = "http://127.0.0.1:${toString ports.atuin}";
+                tips = false;
+              };
+
+              programs.zsh.initContent = lib.mkOrder 2000 (
+                builtins.replaceStrings [ "@atuin-ai@" ] [ "${atuinAi}" ] (builtins.readFile ./ai.zsh)
+              );
             }
           )
         ];
 
         environment.systemPackages = [
+          atuinAi
           scripts.aiRefresh
           scripts.aiModel
           scripts.aiUsage

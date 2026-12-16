@@ -10,13 +10,10 @@
       # atuin: Ctrl+R history search (Up stays on history-substring-search)
       programs.atuin = {
         enable = true;
-        # 18.21 for Atuin AI (? on an empty prompt) and pty-proxy
         package = unstablePkgs.atuin;
         enableZshIntegration = true;
         flags = [ "--disable-up-arrow" ];
         settings = {
-          # Turned on in systems/ai; atuin enables it when unset
-          ai.enabled = lib.mkDefault false;
           auto_sync = false;
           update_check = false;
           style = "compact";
