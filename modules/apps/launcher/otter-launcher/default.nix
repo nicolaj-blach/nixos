@@ -12,6 +12,11 @@
       cfg = config.programs.otter-launcher;
       system = pkgs.stdenv.hostPlatform.system;
 
+      logo = pkgs.runCommand "otter-launcher-logo.png" { } ''
+        ${pkgs.librsvg}/bin/rsvg-convert --height 400 --keep-aspect-ratio \
+          --output "$out" ${../../../../assets/logo.svg}
+      '';
+
       web-open = pkgs.writeShellScript "otter-web-open" ''
         if [ -n "$3" ]; then url="$2$3"; else url="$1"; fi
         exec niri msg action spawn -- qutebrowser "$url"
@@ -39,7 +44,6 @@
         delay_startup = 30
 
         [interface]
-        header = "\n$(${pkgs.chafa}/bin/chafa --format symbols --polite on --probe off --size x10 --scale max --view-size ''${COLUMNS}x10 --align center --colors full --bg '#282c34' ${../../../../assets/logo.svg})\n\n"
         prompt_sign = "  > "
         prompt_sign_color = "#61afef"
         placeholder = ""
@@ -53,6 +57,13 @@
         prefix_color = "#61afef"
         description_color = "#abb2bf"
         placeholder_color = "#545862"
+
+        [image]
+        format = "kitty"
+        path = "${logo}"
+        width = 12
+        position = "top"
+        padding = [1, 0, 1, 11] # Center the 25-column logo in the 47-column popup.
 
         [[modules]]
         description = "launch apps"
