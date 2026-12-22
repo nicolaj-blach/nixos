@@ -1,0 +1,248 @@
+--- a/src/tui.rs
++++ b/src/tui.rs
+@@ -17,8 +17,8 @@
+     style::{Color, Modifier, Style},
+     text::{Line, Span},
+     widgets::{
+-        Block, List, ListDirection, ListItem, ListState, Padding, Paragraph, Scrollbar,
+-        ScrollbarOrientation, ScrollbarState,
++        Block, BorderType, Borders, List, ListDirection, ListItem, ListState, Padding, Paragraph,
++        Scrollbar, ScrollbarOrientation, ScrollbarState,
+     },
+ };
+ use ratatui_image::{
+@@ -210,11 +210,7 @@
+     let mut tab_original: Option<String> = None;
+     let mut suggestion_state = ListState::default();
+     let mut suggestion_mouse_state = SuggestionMouseState::default();
+-    let suggestion_direction = if cfg.interface.suggestion_position.as_deref().unwrap() == "top" {
+-        ListDirection::BottomToTop
+-    } else {
+-        ListDirection::TopToBottom
+-    };
++    let suggestion_direction = ListDirection::TopToBottom;
+
+     // Prepare the editor
+     let mut textarea = TextArea::default();
+@@ -601,6 +597,16 @@
+     } else {
+         match image_position {
+             "top" | "bottom" => {
++                // Reserve seven suggestions plus borders and a framed one-line input.
++                let content_min = if suggestion_mode == "list" { 12 } else { 1 };
++                let image_width = image_width.min(
++                    frame
++                        .area()
++                        .height
++                        .saturating_sub(iface_pad_top)
++                        .saturating_sub(iface_pad_bottom)
++                        .saturating_sub(content_min),
++                );
+                 let constraints = if image_position == "top" {
+                     [
+                         Constraint::Length(image_width),
+@@ -693,12 +699,11 @@
+     // Form input field, separator area, and suggestion menu
+     let content_height = u16::try_from(textarea.lines().len()).unwrap_or(u16::MAX);
+
+-    let max_input_height = right.height.saturating_sub(header_height).max(3);
+-
+-    let input_height = content_height.clamp(1, max_input_height);
+-
++    let framed = suggestion_mode == "list";
+     let suggestions_below_input = suggestion_position == "bottom";
+     let separator_height = u16::from(separator && suggestion_mode == "list");
++    let available = right.height.saturating_sub(header_height + separator_height);
++    let input_height = section_input_height(available, content_height, framed);
+
+     let (suggestions_area, separator_area, header_area, input_area) = if suggestions_below_input {
+         let [header_area, input_area, separator_area, suggestions_area] = Layout::vertical([
+@@ -728,13 +733,25 @@
+
+     frame.render_widget(&cache.header, header_area);
+
++    let border_color = parse_color(cfg.interface.separator_color.as_deref(), Color::DarkGray);
++    let (suggestions_area, input_area) = if framed {
++        (
++            draw_section(frame, suggestions_area, " Actions ", border_color),
++            draw_section(frame, input_area, " Input ", border_color),
++        )
++    } else {
++        (suggestions_area, input_area)
++    };
++    let prompt_width = cache.prompt_width.min(input_area.width.saturating_sub(1));
+     let [prefix_area, textarea_area] =
+-        Layout::horizontal([Constraint::Length(cache.prompt_width), Constraint::Fill(1)])
++        Layout::horizontal([Constraint::Length(prompt_width), Constraint::Fill(1)])
+             .areas(input_area);
+
+     frame.render_widget(&cache.prompt, prefix_area);
+
+-    frame.render_widget(textarea, textarea_area);
++    if !textarea_area.is_empty() {
++        frame.render_widget(textarea, textarea_area);
++    }
+
+     // Render placeholder
+     if textarea.is_empty() {
+@@ -845,11 +862,7 @@
+         ..inner
+     };
+
+-    let suggestion_direction = if suggestion_position == "top" {
+-        ListDirection::BottomToTop
+-    } else {
+-        ListDirection::TopToBottom
+-    };
++    let suggestion_direction = ListDirection::TopToBottom;
+     let suggestion_list = List::new(items)
+         .direction(suggestion_direction)
+         .highlight_style(list.highlight_style);
+@@ -901,6 +914,26 @@
+             item_count: suggestions.len(),
+         })
+     }
++}
++
++fn section_input_height(available: u16, lines: u16, framed: bool) -> u16 {
++    let borders = if framed { 2 } else { 0 };
++    let list_min = if framed && available >= 6 { 3 } else { 0 };
++    lines
++        .max(1)
++        .saturating_add(borders)
++        .min(available - list_min)
++}
++
++fn draw_section(frame: &mut Frame, area: Rect, title: &str, color: Color) -> Rect {
++    let block = Block::default()
++        .borders(Borders::ALL)
++        .border_type(BorderType::Plain)
++        .border_style(Style::default().fg(color))
++        .title(title);
++    let inner = block.inner(area);
++    frame.render_widget(block, area);
++    inner
+ }
+
+ // Function to render hint mode input field
+@@ -968,6 +1001,102 @@
+ }
+
+ #[cfg(test)]
++mod section_tests {
++    use super::*;
++    use ratatui::{
++        Terminal,
++        backend::TestBackend,
++        crossterm::event::{MouseButton, MouseEvent, MouseEventKind},
++    };
++
++    #[test]
++    fn frames_leave_seven_rows_and_keep_mouse_hits_inside() {
++        let mut terminal = Terminal::new(TestBackend::new(47, 24)).unwrap();
++        terminal
++            .draw(|frame| {
++                let input_height = section_input_height(12, 1, true);
++                assert_eq!(input_height, 3);
++                let list =
++                    draw_section(frame, Rect::new(0, 12, 47, 9), " Actions ", Color::Gray);
++                let input = draw_section(
++                    frame,
++                    Rect::new(0, 21, 47, input_height),
++                    " Input ",
++                    Color::Gray,
++                );
++                assert_eq!(list, Rect::new(1, 13, 45, 7));
++                assert_eq!(input, Rect::new(1, 22, 45, 1));
++                let view = SuggestionOperation {
++                    scroll_area: list,
++                    list_area: Rect {
++                        width: list.width - 1,
++                        ..list
++                    },
++                    direction: ListDirection::TopToBottom,
++                    item_count: 13,
++                };
++                assert_eq!(view.item_at(1, 13, 0), Some(0));
++                assert_eq!(view.item_at(1, 19, 4), Some(10));
++                for (x, y) in [(0, 13), (1, 12), (1, 20), (45, 13), (1, 22)] {
++                    assert_eq!(view.item_at(x, y, 0), None);
++                    let mouse = MouseEvent {
++                        kind: MouseEventKind::Down(MouseButton::Right),
++                        column: x,
++                        row: y,
++                        modifiers: KeyModifiers::NONE,
++                    };
++                    assert_eq!(
++                        view.handle_mouse(
++                            mouse,
++                            &mut ListState::default(),
++                            &mut SuggestionMouseState::default()
++                        ),
++                        SuggestionMouseAction::Ignored,
++                    );
++                }
++                assert_eq!(frame.buffer_mut()[(0, 12)].symbol(), "┌");
++                assert_eq!(frame.buffer_mut()[(46, 23)].symbol(), "┘");
++            })
++            .unwrap();
++    }
++
++    #[test]
++    fn tiny_frames_and_multiline_input_stay_within_the_viewport() {
++        for width in 1..=8 {
++            for height in 1..=12 {
++                for lines in [1, 2, 20, u16::MAX] {
++                    let input_height = section_input_height(height, lines, true);
++                    assert!(input_height <= height);
++                    if height >= 6 {
++                        assert!(height - input_height >= 3);
++                    }
++                    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
++                    terminal
++                        .draw(|frame| {
++                            let list_height = height - input_height;
++                            let list = draw_section(
++                                frame,
++                                Rect::new(0, 0, width, list_height),
++                                " Actions ",
++                                Color::Gray,
++                            );
++                            let input = draw_section(
++                                frame,
++                                Rect::new(0, list_height, width, input_height),
++                                " Input ",
++                                Color::Gray,
++                            );
++                            assert!(list.bottom() <= input.y);
++                            assert!(input.bottom() <= height && input.right() <= width);
++                        })
++                        .unwrap();
++                }
++            }
++        }
++    }
++}
++
++#[cfg(test)]
+ mod hint_tests {
+     use super::*;
+
+--- a/src/list.rs
++++ b/src/list.rs
+@@ -199,7 +199,14 @@
+                 mouse_state.click(index, self.list_area, mouse, now)
+             }
+             MouseEventKind::Down(MouseButton::Right) => {
+-                return SuggestionMouseAction::Complete;
++                if self
++                    .item_at(mouse.column, mouse.row, state.offset())
++                    .is_some()
++                {
++                    return SuggestionMouseAction::Complete;
++                }
++                mouse_state.reset();
++                SuggestionMouseAction::Ignored
+             }
+             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                 mouse_state.reset();

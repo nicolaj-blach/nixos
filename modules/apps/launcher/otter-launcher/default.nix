@@ -33,7 +33,7 @@
 
       otterConfig = ''
         [general]
-        height = 20
+        height = 24
         default_module = "gg"
         empty_module = "app"
         exec_cmd = "sh -c"
@@ -48,8 +48,9 @@
         prompt_sign_color = "#61afef"
         placeholder = ""
         suggestion_mode = "list"
-        suggestion_position = "bottom"
+        suggestion_position = "top"
         separator = false
+        separator_color = "#abb2bf"
         list_prefix = "  "
         selection_prefix = "> "
         selection_prefix_color = "#61afef"
@@ -133,7 +134,9 @@
         enable = lib.mkEnableOption "Otter Launcher";
         package = lib.mkOption {
           type = lib.types.package;
-          default = inputs.otter-launcher.packages.${system}.default;
+          default = inputs.otter-launcher.packages.${system}.default.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./section-frames.patch ];
+          });
         };
       };
 
